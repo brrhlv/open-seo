@@ -12,6 +12,7 @@ import { runScheduledIndexInspections } from "@/server/features/gsc/services/sch
 import { runScheduledLocalGridChecks } from "@/server/features/local-grid/services/scheduledLocalGridChecks";
 import { runScheduledGbpSnapshots } from "@/server/features/gbp-watch/services/scheduledGbpSnapshots";
 import { reconcileStaleAudits } from "@/server/features/audit/services/auditReconciler";
+import { runScheduledAudits } from "@/server/features/audit/services/scheduledAudits";
 import { getOrCreateOrganizationCustomer } from "@/server/billing/subscription";
 import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
 import { getAuthMode, isHostedAuthMode } from "@/lib/auth-mode";
@@ -273,6 +274,13 @@ export default {
       await withPgClient(() => runScheduledGbpSnapshots());
     } catch (err) {
       console.error("[cron] GBP snapshots failed:", err);
+    }
+    // PAI-284: recurring site audits, at most one start per tick (the crawl
+    // runs as a Workflow). Last, and skipped when the tick is already long.
+    try {
+      await withPgClient(() => runScheduledAudits(new Date(), tickStartedAtMs));
+    } catch (err) {
+      console.error("[cron] Scheduled audits failed:", err);
     }
     if (watchdogError) throw watchdogError;
   },

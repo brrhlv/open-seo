@@ -71,9 +71,18 @@ type ResolvedOp =
   | { kind: "deleteSection"; key: string }
   | {
       kind: "upsertCompetitors";
-      rows: { domain: string; name: string | null; notes: string | null }[];
+      rows: {
+        domain: string;
+        name: string | null;
+        notes: string | null;
+        priority: number | null;
+      }[];
     }
   | { kind: "deleteCompetitors"; domains: string[] }
+  | {
+      kind: "setCompetitorPriorities";
+      rows: { domain: string; priority: number | null }[];
+    }
   | {
       kind: "upsertKeyPages";
       rows: {
@@ -165,6 +174,7 @@ export function resolveContextUpdates(
           }).apiTarget,
           name: competitor.name ?? null,
           notes: competitor.notes ?? null,
+          priority: competitor.priority ?? null,
         })),
         (row) => row.domain,
       );
@@ -187,6 +197,27 @@ export function resolveContextUpdates(
       );
       resolved.push({ kind: "deleteCompetitors", domains: removed });
       for (const domain of removed) domains.delete(domain);
+      return;
+    }
+
+    if ("setCompetitorPriority" in update) {
+      const rows = dedupeBy(
+        update.setCompetitorPriority.map((entry) => ({
+          domain: normalizeBacklinksTarget(entry.domain, { scope: "domain" })
+            .apiTarget,
+          priority: entry.priority,
+        })),
+        (row) => row.domain,
+      );
+      // Re-ranking only: a typo must not silently create a competitor.
+      const unknown = rows.filter((row) => !domains.has(row.domain));
+      if (unknown.length > 0) {
+        throw new AppError(
+          "VALIDATION_ERROR",
+          `Not a stored competitor: ${unknown.map((row) => row.domain).join(", ")}. Add it with addCompetitors first.`,
+        );
+      }
+      resolved.push({ kind: "setCompetitorPriorities", rows });
       return;
     }
 

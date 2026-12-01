@@ -48,6 +48,12 @@ beforeAll(async () => {
       ...readFileSync("drizzle/0042_project_memory.sql", "utf8")
         .split("--> statement-breakpoint")
         .filter((statement) => !statement.includes("DROP TABLE")),
+      // PAI-284 adds project_competitors.priority (and audit_schedules,
+      // whose FK the stub projects table satisfies).
+      ...readFileSync(
+        "drizzle/0050_competitor_priority_audit_schedules.sql",
+        "utf8",
+      ).split("--> statement-breakpoint"),
     ].join("\n"),
   );
 
@@ -131,7 +137,7 @@ describe("upsertCompetitors", () => {
       ProjectContextRepository.upsertCompetitors(
         tx,
         PROJECT_ID,
-        [{ domain: "acme.com", name: null, notes: "user note" }],
+        [{ domain: "acme.com", name: null, notes: "user note", priority: 1 }],
         "user",
       ),
     );
@@ -140,7 +146,7 @@ describe("upsertCompetitors", () => {
       ProjectContextRepository.upsertCompetitors(
         tx,
         PROJECT_ID,
-        [{ domain: "acme.com", name: "Acme", notes: null }],
+        [{ domain: "acme.com", name: "Acme", notes: null, priority: null }],
         "mcp",
       ),
     );
@@ -150,7 +156,53 @@ describe("upsertCompetitors", () => {
         domain: "acme.com",
         name: "Acme",
         notes: "user note",
+        priority: 1,
       }),
+    ]);
+  });
+});
+
+const competitorRow = (domain: string, priority: number | null) => ({
+  domain,
+  name: null,
+  notes: null,
+  priority,
+});
+
+describe("listCompetitors", () => {
+  it("lists prioritized competitors first (lowest first), then the rest by domain", async () => {
+    await runStatements(
+      ProjectContextRepository.upsertCompetitors(
+        tx,
+        PROJECT_ID,
+        [
+          competitorRow("agelessrx.com", null),
+          competitorRow("brello.com", null),
+          competitorRow("ro.co", 2),
+          competitorRow("hims.com", 1),
+        ],
+        "mcp",
+      ),
+    );
+    // A null from setCompetitorPriorities clears, unlike an upsert's null.
+    await runStatements(
+      ProjectContextRepository.setCompetitorPriorities(
+        tx,
+        PROJECT_ID,
+        [
+          { domain: "brello.com", priority: 3 },
+          { domain: "ro.co", priority: null },
+        ],
+        "user",
+      ),
+    );
+
+    const listed = await ProjectContextRepository.listCompetitors(PROJECT_ID);
+    expect(listed.map((competitor) => competitor.domain)).toEqual([
+      "hims.com",
+      "brello.com",
+      "agelessrx.com",
+      "ro.co",
     ]);
   });
 });

@@ -118,6 +118,7 @@ export const {
   auditPages,
   auditIssues,
   auditLighthouseResults,
+  auditSchedules,
   samSessions,
   user,
   session,

@@ -23,6 +23,7 @@ type CompetitorRow = {
   domain: string;
   name: string | null;
   notes: string | null;
+  priority: number | null;
 };
 
 type KeyPageRow = {
@@ -94,11 +95,20 @@ function deleteSection(tx: Tx, projectId: string, key: string) {
 }
 
 async function listCompetitors(projectId: string) {
-  return db
-    .select()
-    .from(projectCompetitors)
-    .where(eq(projectCompetitors.projectId, projectId))
-    .orderBy(asc(projectCompetitors.domain));
+  return (
+    db
+      .select()
+      .from(projectCompetitors)
+      .where(eq(projectCompetitors.projectId, projectId))
+      // PAI-284: prioritized first (lower wins), then by domain. AI share of
+      // voice compares the head of this list. `is null` sorts false before true
+      // in both SQLite and Postgres.
+      .orderBy(
+        sql`${projectCompetitors.priority} is null`,
+        asc(projectCompetitors.priority),
+        asc(projectCompetitors.domain),
+      )
+  );
 }
 
 // Upsert by (project, domain). Fields the caller omitted keep their stored
@@ -128,10 +138,32 @@ function upsertCompetitors(
         set: {
           name: sql`coalesce(excluded.name, ${projectCompetitors.name})`,
           notes: sql`coalesce(excluded.notes, ${projectCompetitors.notes})`,
+          priority: sql`coalesce(excluded.priority, ${projectCompetitors.priority})`,
           updatedAt,
           updatedBy,
         },
       }),
+  );
+}
+
+// One UPDATE per row: each row sets its own value, and null clears it.
+function setCompetitorPriorities(
+  tx: Tx,
+  projectId: string,
+  rows: { domain: string; priority: number | null }[],
+  updatedBy: ContextAuthor,
+) {
+  const updatedAt = new Date().toISOString();
+  return rows.map((row) =>
+    tx
+      .update(projectCompetitors)
+      .set({ priority: row.priority, updatedAt, updatedBy })
+      .where(
+        and(
+          eq(projectCompetitors.projectId, projectId),
+          eq(projectCompetitors.domain, row.domain),
+        ),
+      ),
   );
 }
 
@@ -273,6 +305,7 @@ export const ProjectContextRepository = {
   listCompetitors,
   upsertCompetitors,
   deleteCompetitors,
+  setCompetitorPriorities,
   listKeyPages,
   upsertKeyPages,
   deleteKeyPages,

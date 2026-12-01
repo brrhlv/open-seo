@@ -15,6 +15,7 @@ import {
 import { AppError } from "@/server/lib/errors";
 import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
 import { detectTarget } from "@/shared/targetDetection";
+import { BRAND_LOOKUP_MAX_COMPETITORS } from "@/types/schemas/ai-search";
 
 /**
  * PAI-217: persistent AI visibility. A run is one Brand Lookup (ChatGPT +
@@ -22,8 +23,6 @@ import { detectTarget } from "@/shared/targetDetection";
  * platform per calendar month. Reads are D1-only and never metered.
  */
 
-// Brand Lookup's own competitor cap (brandLookupInputSchema).
-const MAX_COMPETITORS = 5;
 // Brand Lookup's UI hardcodes US/en; using the same market lets a tracked run
 // share the R2 cache entry with a manual lookup of the same target.
 const LOCATION_CODE = 2840;
@@ -206,9 +205,11 @@ async function runCheck(input: {
   await assertHostedPaidPlan(input.billingCustomer.organizationId);
 
   const competitors = config.includeCompetitors
-    ? (await ProjectContextRepository.listCompetitors(input.projectId))
+    ? // PAI-284: listCompetitors puts prioritized competitors first, so the
+      // user's chosen set is what gets compared (else the first by domain).
+      (await ProjectContextRepository.listCompetitors(input.projectId))
         .map((row) => row.domain)
-        .slice(0, MAX_COMPETITORS)
+        .slice(0, BRAND_LOOKUP_MAX_COMPETITORS)
     : [];
 
   let costUsd = 0;

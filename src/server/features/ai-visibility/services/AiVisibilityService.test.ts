@@ -80,7 +80,8 @@ beforeAll(async () => {
     );
     CREATE TABLE project_competitors (
       id TEXT PRIMARY KEY, project_id TEXT NOT NULL, domain TEXT NOT NULL,
-      name TEXT, notes TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      name TEXT, notes TEXT, priority INTEGER,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_by TEXT NOT NULL
     );
     ${migration.replaceAll("--> statement-breakpoint", "")}
@@ -204,6 +205,43 @@ describe("AiVisibilityService.runCheck", () => {
     });
     expect(Number(rows[1]?.billing_cost_usd)).toBeCloseTo(0.4);
     expect(rows[1]?.sov_pct).toBe(75);
+  });
+
+  // PAI-284: with 17 competitors the alphabetical head left out the brands
+  // that matter; prioritized ones go first, the rest fill by domain.
+  it("compares prioritized competitors first, then the rest by domain, five at most", async () => {
+    await client.executeMultiple(`
+      INSERT INTO project_competitors (id, project_id, domain, priority, updated_by) VALUES
+        ('c2', '${PROJECT}', 'alpha.com', NULL, 'mcp'),
+        ('c3', '${PROJECT}', 'bravo.com', NULL, 'mcp'),
+        ('c4', '${PROJECT}', 'charlie.com', NULL, 'mcp'),
+        ('c5', '${PROJECT}', 'zulu.com', 2, 'mcp'),
+        ('c6', '${PROJECT}', 'yankee.com', 1, 'mcp');
+    `);
+    await Service.AiVisibilityService.createTracker({
+      projectId: PROJECT,
+      projectDomain: "socialboothlv.com",
+      now: SEPT,
+    });
+
+    await Service.AiVisibilityService.runCheck({
+      projectId: PROJECT,
+      billingCustomer,
+      now: SEPT,
+    });
+
+    expect(mocks.aiSearch.crossAggregatedMetrics).toHaveBeenCalledWith(
+      expect.objectContaining({
+        groups: [
+          expect.objectContaining({ key: "socialboothlv.com" }),
+          expect.objectContaining({ key: "yankee.com" }),
+          expect.objectContaining({ key: "zulu.com" }),
+          expect.objectContaining({ key: "alpha.com" }),
+          expect.objectContaining({ key: "bravo.com" }),
+          expect.objectContaining({ key: "charlie.com" }),
+        ],
+      }),
+    );
   });
 
   it("skips DataForSEO when the month is already captured", async () => {

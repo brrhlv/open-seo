@@ -351,6 +351,13 @@
       "when": 1793746266741,
       "tag": "0049_ai_visibility_prompts",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1796090610227,
+      "tag": "0050_competitor_priority_audit_schedules",
+      "breakpoints": true
     }
   ]
 }

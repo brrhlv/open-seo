@@ -50,10 +50,16 @@ const customSectionSlugSchema = z
 
 export const CUSTOM_SECTION_KEY_PREFIX = "custom:";
 
+// PAI-284: lower comes first. Competitors are listed by priority, then
+// domain, and AI share of voice compares the first BRAND_LOOKUP_MAX_COMPETITORS.
+const competitorPrioritySchema = z.number().int().min(1).max(100);
+
 const competitorInputSchema = z.object({
   domain: z.string().trim().min(1).max(255),
   name: z.string().trim().max(120).optional(),
   notes: z.string().trim().max(500).optional(),
+  // Omitted keeps the stored priority; clear one with setCompetitorPriority.
+  priority: competitorPrioritySchema.optional(),
 });
 
 const keyPageInputSchema = z.object({
@@ -87,6 +93,18 @@ const projectContextUpdateSchema = z.union([
   }),
   z.strictObject({
     removeCompetitors: z.array(z.string().trim().min(1)).min(1).max(100),
+  }),
+  // Re-ranks stored competitors only; null clears a priority.
+  z.strictObject({
+    setCompetitorPriority: z
+      .array(
+        z.object({
+          domain: z.string().trim().min(1).max(255),
+          priority: competitorPrioritySchema.nullable(),
+        }),
+      )
+      .min(1)
+      .max(100),
   }),
   z.strictObject({
     addKeyPages: z.array(keyPageInputSchema).min(1).max(100),

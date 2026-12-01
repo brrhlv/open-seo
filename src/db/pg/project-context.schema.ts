@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -52,6 +53,9 @@ export const projectCompetitors = pgTable(
     domain: text("domain").notNull(),
     name: text("name"),
     notes: text("notes"),
+    // PAI-284: lower comes first; null = unranked. Competitors are listed by
+    // priority, then domain, and AI share of voice compares the first five.
+    priority: integer("priority"),
     updatedAt: text("updated_at").notNull().default(isoNow),
     updatedBy: text("updated_by", { enum: ["user", "sam", "mcp"] }).notNull(),
   },

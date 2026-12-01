@@ -10,6 +10,7 @@ import {
   type ProjectContextSectionKey,
   type ProjectContextUpdate,
 } from "@/types/schemas/projectContext";
+import { BRAND_LOOKUP_MAX_COMPETITORS } from "@/types/schemas/ai-search";
 
 // Project memory: the qualitative context SAM, MCP clients and the settings UI
 // share. Reading, writing and rendering it all go through here; the per-op
@@ -38,6 +39,7 @@ type ProjectContext = {
     domain: string;
     name: string | null;
     notes: string | null;
+    priority: number | null;
     updatedAt: string;
     updatedBy: ContextAuthor;
   }[];
@@ -173,6 +175,13 @@ export async function applyContextUpdates(
             projectId,
             op.domains,
           );
+        case "setCompetitorPriorities":
+          return ProjectContextRepository.setCompetitorPriorities(
+            tx,
+            projectId,
+            op.rows,
+            updatedBy,
+          );
         case "upsertKeyPages":
           return ProjectContextRepository.upsertKeyPages(
             tx,
@@ -246,14 +255,20 @@ export function renderProjectContextMarkdown(context: ProjectContext): string {
     pushSection(lines, custom.title ?? custom.slug, [custom.content]);
   }
 
+  // Listed in stored order (priority, then domain), so the head of the list
+  // is exactly the set AI share of voice compares.
   pushSection(
     lines,
     "Competitors",
-    context.competitors.map((competitor) =>
+    context.competitors.map((competitor, index) =>
       [
         `- ${competitor.domain}`,
         competitor.name ? ` — ${competitor.name}` : "",
         competitor.notes ? ` (${competitor.notes})` : "",
+        competitor.priority !== null
+          ? ` [priority ${competitor.priority}]`
+          : "",
+        index < BRAND_LOOKUP_MAX_COMPETITORS ? " [AI share of voice]" : "",
       ].join(""),
     ),
   );
