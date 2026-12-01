@@ -6,6 +6,7 @@ vi.mock("@/server/lib/runtime-env", () => ({
 
 import {
   fetchLiveSerp,
+  fetchRankCheckSerp,
   fetchRankCheckTaskResult,
   postRankCheckTasks,
 } from "@/server/lib/dataforseo/serp";
@@ -55,6 +56,59 @@ describe("live SERP", () => {
   });
 });
 
+describe("live rank check", () => {
+  it("sends only fields DataForSEO accepts for Google", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        status_code: 20000,
+        tasks: [
+          {
+            status_code: 20000,
+            cost: 0.0065,
+            path: ["v3", "serp", "google", "organic", "live", "advanced"],
+            result: [{ items: [] }],
+          },
+        ],
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await fetchRankCheckSerp({
+      keyword: "ai automation las vegas",
+      keywordId: "kw-1",
+      locationCode: 2840,
+      locationName: "Las Vegas,Nevada,United States",
+      languageCode: "en",
+      device: "mobile",
+      targetDomain: "example.com",
+      depth: 40,
+    });
+
+    expect(parseDataforseoRequestBody(fetchMock.mock.calls[0]?.[1])).toEqual([
+      {
+        keyword: "ai automation las vegas",
+        location_name: "Las Vegas,Nevada,United States",
+        language_code: "en",
+        device: "mobile",
+        os: "android",
+        depth: 40,
+      },
+    ]);
+  });
+});
+
+function postedTask(keyword: string, device: string, tag: string) {
+  return {
+    keyword,
+    location_code: 2840,
+    language_code: "en",
+    device,
+    os: device === "desktop" ? "windows" : "android",
+    depth: 20,
+    tag,
+  };
+}
+
 describe("rank check task queue", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -98,7 +152,6 @@ describe("rank check task queue", () => {
       locationCode: 2840,
       languageCode: "en",
       depth: 20,
-      targetDomain: "example.com",
     });
 
     expect(
@@ -109,18 +162,13 @@ describe("rank check task queue", () => {
       ),
     ).toEqual(["https://api.dataforseo.com/v3/serp/google/organic/task_post"]);
 
-    // Every posted task asks DataForSEO to stop crawling at the target's
-    // organic listing — that is what cuts the actual crawl cost for ranking
-    // domains without false "not ranking" stops on sitelinks/PAA mentions.
-    const stopCrawl = {
-      stop_crawl_on_match: [
-        { match_value: "example.com", match_type: "with_subdomains" },
-      ],
-      find_targets_in: ["organic"],
-    };
-    expect(
-      parseDataforseoRequestBody(fetchMock.mock.calls[0]?.[1]),
-    ).toMatchObject([stopCrawl, stopCrawl, stopCrawl]);
+    // Exact payload: an unsupported field fails the whole task with 40501
+    // (stop_crawl_on_match for Google since 2026-12-01).
+    expect(parseDataforseoRequestBody(fetchMock.mock.calls[0]?.[1])).toEqual([
+      postedTask("alpha", "desktop", "kw-1:desktop"),
+      postedTask("alpha", "mobile", "kw-1:mobile"),
+      postedTask("beta", "desktop", "kw-2:desktop"),
+    ]);
     expect(result.data).toEqual([
       {
         keyword: "alpha",
