@@ -87,6 +87,10 @@ import {
   getAuditStatusTool,
   runSiteAuditTool,
 } from "@/server/mcp/tools/site-audit-tools";
+import {
+  getAuditScheduleTool,
+  setAuditScheduleTool,
+} from "@/server/mcp/tools/audit-schedule-tools";
 import { whoamiTool } from "@/server/mcp/tools/whoami";
 
 type ToolSchema = z.ZodType | z.ZodRawShape;
@@ -237,6 +241,8 @@ export function createOpenSeoMcpServer(authProps: McpProps) {
   register(getAuditStatusTool);
   register(getAuditIssuesTool);
   register(getAuditPagesTool);
+  register(getAuditScheduleTool);
+  register(setAuditScheduleTool);
 
   return server;
 }
