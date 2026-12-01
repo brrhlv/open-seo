@@ -94,7 +94,8 @@ beforeAll(async () => {
     );
     CREATE TABLE project_competitors (
       id TEXT PRIMARY KEY, project_id TEXT NOT NULL, domain TEXT NOT NULL,
-      name TEXT, notes TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      name TEXT, notes TEXT, priority INTEGER,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_by TEXT NOT NULL
     );
     ${migrations}

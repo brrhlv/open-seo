@@ -6,6 +6,7 @@ import {
   pgTable,
   real,
   text,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { projects } from "./app.schema";
 
@@ -177,5 +178,38 @@ export const auditLighthouseResults = pgTable(
   (table) => [
     index("audit_lighthouse_results_audit_id_idx").on(table.auditId),
     index("audit_lighthouse_results_page_id_idx").on(table.pageId),
+  ],
+);
+
+// PAI-284: one recurring audit per project. The */5 cron starts at most one
+// due audit per tick (as a SITE_AUDIT_WORKFLOW run, like run_site_audit);
+// next_run_at is both the schedule anchor and the claim lease.
+export const auditSchedules = pgTable(
+  "audit_schedules",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    scheduleInterval: text("schedule_interval", {
+      enum: ["off", "weekly", "monthly"],
+    })
+      .notNull()
+      .default("monthly"),
+    startUrl: text("start_url").notNull(),
+    maxPages: integer("max_pages").notNull(),
+    runLighthouse: boolean("run_lighthouse").notNull().default(false),
+    nextRunAt: timestampColumn("next_run_at"),
+    lastRunAt: timestampColumn("last_run_at"),
+    lastAuditId: text("last_audit_id"),
+    lastError: text("last_error"),
+    createdAt: timestampColumn("created_at").notNull().default(isoNow),
+  },
+  (table) => [
+    uniqueIndex("audit_schedules_project_idx").on(table.projectId),
+    index("audit_schedules_due_idx").on(
+      table.scheduleInterval,
+      table.nextRunAt,
+    ),
   ],
 );

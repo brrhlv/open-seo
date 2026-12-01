@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   listCompetitors: vi.fn(),
   upsertCompetitors: vi.fn(),
   deleteCompetitors: vi.fn(),
+  setCompetitorPriorities: vi.fn(),
   listKeyPages: vi.fn(),
   upsertKeyPages: vi.fn(),
   deleteKeyPages: vi.fn(),
@@ -154,8 +155,9 @@ describe("project context service", () => {
           domain: "acme.com",
           name: null,
           notes: "strong on comparison pages",
+          priority: null,
         },
-        { domain: "beta.io", name: null, notes: null },
+        { domain: "beta.io", name: null, notes: null, priority: null },
       ],
       "mcp",
     );
@@ -181,6 +183,43 @@ describe("project context service", () => {
       "project_1",
       ["https://example.com/pricing"],
     );
+  });
+
+  // PAI-284: re-ranking must not create a competitor from a typo; one added
+  // earlier in the same batch counts as stored.
+  it("sets competitor priorities only on stored or just-added domains", async () => {
+    mocks.listCompetitors.mockResolvedValue([{ domain: "hims.com" }]);
+
+    await applyContextUpdates(
+      "project_1",
+      [
+        { addCompetitors: [{ domain: "ro.co" }] },
+        {
+          setCompetitorPriority: [
+            { domain: "https://www.Hims.com/", priority: 1 },
+            { domain: "ro.co", priority: null },
+          ],
+        },
+      ],
+      "mcp",
+    );
+    expect(mocks.setCompetitorPriorities).toHaveBeenCalledWith(
+      expect.anything(),
+      "project_1",
+      [
+        { domain: "hims.com", priority: 1 },
+        { domain: "ro.co", priority: null },
+      ],
+      "mcp",
+    );
+
+    await expect(
+      applyContextUpdates(
+        "project_1",
+        [{ setCompetitorPriority: [{ domain: "himss.com", priority: 1 }] }],
+        "mcp",
+      ),
+    ).rejects.toThrow("Not a stored competitor: himss.com");
   });
 
   describe("caps", () => {

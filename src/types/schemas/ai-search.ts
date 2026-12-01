@@ -16,7 +16,7 @@ import { researchScopeSchema } from "@/shared/researchScope";
 export const BRAND_LOOKUP_MAX_INPUT_LENGTH = 250;
 
 /** Maximum number of competitors compared in one Share-of-Voice lookup. */
-const BRAND_LOOKUP_MAX_COMPETITORS = 5;
+export const BRAND_LOOKUP_MAX_COMPETITORS = 5;
 
 /**
  * Canonicalize raw comma-separated competitor text: split, trim, drop empties,

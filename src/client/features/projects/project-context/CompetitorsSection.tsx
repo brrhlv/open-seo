@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Pencil, Plus } from "lucide-react";
+import { BRAND_LOOKUP_MAX_COMPETITORS } from "@/types/schemas/ai-search";
 import type { ProjectContextUpdate } from "@/types/schemas/projectContext";
 import {
   ConfirmDeleteButton,
@@ -34,15 +35,23 @@ export function CompetitorsSection({
     // Send the fields even when blank: an omitted field means "keep what's
     // stored" (so agent writes merge), so clearing one from the form has to
     // send the empty string.
-    ops.push({
-      addCompetitors: [
-        {
-          domain: draft.domain.trim(),
-          name: draft.name.trim(),
-          notes: draft.notes.trim(),
-        },
-      ],
-    });
+    const domain = draft.domain.trim();
+    ops.push(
+      {
+        addCompetitors: [
+          { domain, name: draft.name.trim(), notes: draft.notes.trim() },
+        ],
+      },
+      // Always sent so a blanked field clears the stored priority.
+      {
+        setCompetitorPriority: [
+          {
+            domain,
+            priority: draft.priority.trim() ? Number(draft.priority) : null,
+          },
+        ],
+      },
+    );
     update.mutate(ops, {
       onSuccess: () => {
         setAdding(false);
@@ -55,7 +64,7 @@ export function CompetitorsSection({
     <section className="space-y-3">
       <SectionHeader
         title="Competitors"
-        hint="The sites you measure yourself against."
+        hint={`The sites you measure yourself against. Give the ones that matter most a priority (1 = first): AI share of voice compares the top ${BRAND_LOOKUP_MAX_COMPETITORS}.`}
         action={
           <button
             type="button"
@@ -87,7 +96,7 @@ export function CompetitorsSection({
         )
       ) : (
         <ul className={listClass}>
-          {competitors.map((competitor) =>
+          {competitors.map((competitor, index) =>
             editingId === competitor.id ? (
               <li key={competitor.id}>
                 <CompetitorForm
@@ -110,6 +119,18 @@ export function CompetitorsSection({
                     {competitor.name ? (
                       <span className="truncate text-xs text-base-content/60">
                         {competitor.name}
+                      </span>
+                    ) : null}
+                    {competitor.priority !== null ? (
+                      <span className="badge badge-ghost badge-sm">
+                        Priority {competitor.priority}
+                      </span>
+                    ) : null}
+                    {/* The list arrives in priority order, so its head is
+                        exactly the set AI share of voice compares. */}
+                    {index < BRAND_LOOKUP_MAX_COMPETITORS ? (
+                      <span className="badge badge-outline badge-sm">
+                        AI share of voice
                       </span>
                     ) : null}
                   </div>
@@ -151,7 +172,12 @@ export function CompetitorsSection({
   );
 }
 
-type CompetitorDraft = { domain: string; name: string; notes: string };
+type CompetitorDraft = {
+  domain: string;
+  name: string;
+  notes: string;
+  priority: string;
+};
 
 function CompetitorForm({
   initial,
@@ -168,6 +194,7 @@ function CompetitorForm({
     domain: initial?.domain ?? "",
     name: initial?.name ?? "",
     notes: initial?.notes ?? "",
+    priority: initial?.priority != null ? String(initial.priority) : "",
   });
 
   return (
@@ -202,15 +229,32 @@ function CompetitorForm({
           aria-label="Competitor name"
         />
       </div>
-      <input
-        type="text"
-        value={draft.notes}
-        onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
-        placeholder="Why they matter — e.g. wins every comparison keyword (optional)"
-        maxLength={500}
-        className="input input-bordered input-sm w-full"
-        aria-label="Competitor notes"
-      />
+      <div className="grid gap-2 sm:grid-cols-[1fr_9rem]">
+        <input
+          type="text"
+          value={draft.notes}
+          onChange={(event) =>
+            setDraft({ ...draft, notes: event.target.value })
+          }
+          placeholder="Why they matter — e.g. wins every comparison keyword (optional)"
+          maxLength={500}
+          className="input input-bordered input-sm w-full"
+          aria-label="Competitor notes"
+        />
+        <input
+          type="number"
+          min={1}
+          max={100}
+          step={1}
+          value={draft.priority}
+          onChange={(event) =>
+            setDraft({ ...draft, priority: event.target.value })
+          }
+          placeholder="Priority (optional)"
+          className="input input-bordered input-sm w-full"
+          aria-label="Competitor priority"
+        />
+      </div>
       <FormActions
         pending={pending}
         disabled={!draft.domain.trim()}
