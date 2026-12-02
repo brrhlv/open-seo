@@ -52,15 +52,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
@@ -132,12 +132,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          # Event context reaches the script via env, never inline
+          # (zizmor template-injection).
+          EVENT_ACTION: ${{ github.event.action }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
         run: |
-          if [ "${{ github.event.action }}" = "closed" ]; then
+          if [ "$EVENT_ACTION" = "closed" ]; then
             body=$(printf '**Preview destroyed** (stage `%s`).' "$STAGE")
           else
             body=$(printf '**Preview deployed** (stage `%s`): %s\n_Updated for %s. Torn down automatically when this PR closes._' \
-              "$STAGE" "$PREVIEW_URL" "${{ github.event.pull_request.head.sha }}")
+              "$STAGE" "$PREVIEW_URL" "$HEAD_SHA")
           fi
-          gh pr comment "$PR" --repo "${{ github.repository }}" \
+          gh pr comment "$PR" --repo "$REPO" \
             --body "$body" --edit-last --create-if-none
