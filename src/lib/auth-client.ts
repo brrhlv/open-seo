@@ -1,7 +1,6 @@
 import { createAuthClient } from "better-auth/react";
 import { apiKeyClient } from "@better-auth/api-key/client";
 import {
-  genericOAuthClient,
   inferAdditionalFields,
   organizationClient,
 } from "better-auth/client/plugins";
@@ -18,7 +17,8 @@ export const authClient = createAuthClient({
     // synchronous checkRolePermission evaluates against the defaults and
     // disagrees with the server.
     organizationClient({ ac: orgAccessControl, roles: orgRoles }),
-    genericOAuthClient(),
+    // Better Auth 1.7 registers genericOAuth providers as social providers;
+    // linking goes through the core linkSocial API, so no client plugin.
     inferAdditionalFields({ user: userAdditionalFields }),
   ],
 });

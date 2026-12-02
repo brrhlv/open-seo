@@ -7,6 +7,7 @@ import {
 } from "@/server/features/google-sa/serviceAccountGrant";
 import { GSC_OAUTH_PROVIDER_ID } from "@/shared/gsc";
 import { GscApiError, GscTokenError } from "./gscErrors";
+import { findOAuthAccountRowId } from "./oauthAccountRow";
 import { scopedAccessToken } from "./sharedAccessTokens";
 
 export { GscApiError, GscTokenError } from "./gscErrors";
@@ -116,13 +117,18 @@ export function createGscClient(opts: {
       // Headerless call: getAccessToken trusts body.userId when no request
       // session is present, and auto-refreshes via the genericOAuth provider.
       // Works in every auth mode — self-hosted builds the same Better Auth
-      // instance once BETTER_AUTH_SECRET is set.
+      // instance once BETTER_AUTH_SECRET is set. It selects the grant by
+      // account row id; a null gscAccountId falls back to the user's grant.
+      const accountRowId = await findOAuthAccountRowId({
+        userId: opts.userId,
+        providerId: GSC_OAUTH_PROVIDER_ID,
+        accountId: opts.gscAccountId,
+      });
+      if (!accountRowId) {
+        throw new Error("No google-search-console grant for this user.");
+      }
       result = await getAuth().api.getAccessToken({
-        body: {
-          providerId: GSC_OAUTH_PROVIDER_ID,
-          userId: opts.userId,
-          ...(opts.gscAccountId ? { accountId: opts.gscAccountId } : {}),
-        },
+        body: { userId: opts.userId, accountId: accountRowId },
       });
     } catch (error) {
       throw new GscTokenError(
