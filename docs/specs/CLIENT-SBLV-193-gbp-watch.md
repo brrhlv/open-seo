@@ -23,18 +23,18 @@ D1 `drizzle/0046_gbp_watch.sql` and Postgres `drizzle-pg/0024_gbp_watch.sql`, ge
 
 ### `gbp_configs` (one per project)
 
-| column | type | notes |
-|---|---|---|
-| `id` | text PK | uuid |
-| `project_id` | text FK projects, cascade, unique | |
-| `place_id` | text null | `ChIJuy0JGkfryIARL3wzklrIlU0` |
-| `cid` | text null | `5590594803775798319`; preferred identifier (`cid:` keyword prefix) |
-| `listing_id` | text null | GBP manager listing id `14154039352732233380`, for the edit-profile link only |
-| `expected_json` | text not null default `'{}'` | the accepted state, below |
-| `schedule_interval` | text enum `weekly`/`manual`, default `weekly` | |
-| `is_active` | boolean not null default true | |
-| `last_checked_at`, `next_check_at`, `last_error` | text null | same roles as `ai_visibility_configs` |
-| `created_at` | text not null default now | |
+| column                                           | type                                          | notes                                                                         |
+| ------------------------------------------------ | --------------------------------------------- | ----------------------------------------------------------------------------- |
+| `id`                                             | text PK                                       | uuid                                                                          |
+| `project_id`                                     | text FK projects, cascade, unique             |                                                                               |
+| `place_id`                                       | text null                                     | `ChIJuy0JGkfryIARL3wzklrIlU0`                                                 |
+| `cid`                                            | text null                                     | `5590594803775798319`; preferred identifier (`cid:` keyword prefix)           |
+| `listing_id`                                     | text null                                     | GBP manager listing id `14154039352732233380`, for the edit-profile link only |
+| `expected_json`                                  | text not null default `'{}'`                  | the accepted state, below                                                     |
+| `schedule_interval`                              | text enum `weekly`/`manual`, default `weekly` |                                                                               |
+| `is_active`                                      | boolean not null default true                 |                                                                               |
+| `last_checked_at`, `next_check_at`, `last_error` | text null                                     | same roles as `ai_visibility_configs`                                         |
+| `created_at`                                     | text not null default now                     |                                                                               |
 
 Indexes: unique `(project_id)`, `(is_active, next_check_at)` for the due query. At least one of `cid` / `place_id` is required (validated in the service; a CHECK would need a parity-tested name on both dialects for no gain).
 
@@ -43,10 +43,28 @@ Indexes: unique `(project_id)`, `(is_active, next_check_at)` for the due query. 
 ```json
 {
   "primaryCategory": "Photo booth",
-  "allowedAdditionalCategories": ["Balloon artist", "Event management company", "Event planner", "Party equipment rental service"],
-  "forbiddenCategories": ["Wedding service", "Wedding photographer", "Photographer", "Photography service"],
+  "allowedAdditionalCategories": [
+    "Balloon artist",
+    "Event management company",
+    "Event planner",
+    "Party equipment rental service"
+  ],
+  "forbiddenCategories": [
+    "Wedding service",
+    "Wedding photographer",
+    "Photographer",
+    "Photography service"
+  ],
   "website": "https://socialboothlv.com/",
-  "hours": { "monday": ["09:00-21:00"], "tuesday": ["09:00-21:00"], "wednesday": ["09:00-21:00"], "thursday": ["09:00-21:00"], "friday": ["09:00-21:00"], "saturday": ["09:00-21:00"], "sunday": ["09:00-21:00"] }
+  "hours": {
+    "monday": ["09:00-21:00"],
+    "tuesday": ["09:00-21:00"],
+    "wednesday": ["09:00-21:00"],
+    "thursday": ["09:00-21:00"],
+    "friday": ["09:00-21:00"],
+    "saturday": ["09:00-21:00"],
+    "sunday": ["09:00-21:00"]
+  }
 }
 ```
 
@@ -54,21 +72,21 @@ Every key is optional. Category names compare case-insensitively after trimming.
 
 ### `gbp_snapshots` (one row per run)
 
-| column | type | notes |
-|---|---|---|
-| `id` | integer PK autoincrement (serial on PG) | |
-| `project_id` | text FK cascade | |
-| `identifier` | text null | `cid:<cid>` or `place_id:<id>` the run used; a row with a different identifier than the one before starts a new baseline (no diff, nothing new, no rating change) |
-| `title`, `primary_category`, `website`, `phone`, `address`, `description` | text null | profile fields |
-| `additional_categories_json` | text not null default `'[]'` | string array, Google's order |
-| `hours_json` | text null | normalized `{ day: ["HH:MM-HH:MM"] }`; null when Google shows no hours |
-| `latitude`, `longitude` | real null | the profile's pin |
-| `rating` | real null, `review_count` integer null, `total_photos` integer null, `is_claimed` boolean null | |
-| `reviews_json` | text null | newest reviews collected this run (depth 10), each with `isNew`; null = not collected this run |
-| `updates_json` | text null | owner posts collected (depth 10), each with `isNew`; null = not collected |
-| `changes_json` | text not null default `'[]'` | field changes vs the previous snapshot, computed at write |
-| `billing_cost_usd` | real not null default 0 | real DataForSEO cost via the client's `onCost` hook |
-| `captured_at` | text not null default now | |
+| column                                                                    | type                                                                                           | notes                                                                                                                                                             |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                                      | integer PK autoincrement (serial on PG)                                                        |                                                                                                                                                                   |
+| `project_id`                                                              | text FK cascade                                                                                |                                                                                                                                                                   |
+| `identifier`                                                              | text null                                                                                      | `cid:<cid>` or `place_id:<id>` the run used; a row with a different identifier than the one before starts a new baseline (no diff, nothing new, no rating change) |
+| `title`, `primary_category`, `website`, `phone`, `address`, `description` | text null                                                                                      | profile fields                                                                                                                                                    |
+| `additional_categories_json`                                              | text not null default `'[]'`                                                                   | string array, Google's order                                                                                                                                      |
+| `hours_json`                                                              | text null                                                                                      | normalized `{ day: ["HH:MM-HH:MM"] }`; null when Google shows no hours                                                                                            |
+| `latitude`, `longitude`                                                   | real null                                                                                      | the profile's pin                                                                                                                                                 |
+| `rating`                                                                  | real null, `review_count` integer null, `total_photos` integer null, `is_claimed` boolean null |                                                                                                                                                                   |
+| `reviews_json`                                                            | text null                                                                                      | newest reviews collected this run (depth 10), each with `isNew`; null = not collected this run                                                                    |
+| `updates_json`                                                            | text null                                                                                      | owner posts collected (depth 10), each with `isNew`; null = not collected                                                                                         |
+| `changes_json`                                                            | text not null default `'[]'`                                                                   | field changes vs the previous snapshot, computed at write                                                                                                         |
+| `billing_cost_usd`                                                        | real not null default 0                                                                        | real DataForSEO cost via the client's `onCost` hook                                                                                                               |
+| `captured_at`                                                             | text not null default now                                                                      |                                                                                                                                                                   |
 
 Index `(project_id, captured_at)`.
 
@@ -96,10 +114,10 @@ Weekly, Mondays 14:00 UTC (06:00 PT / 07:00 PDT), on the existing `*/5` trigger:
 
 Measured 2026-11-03 per call: profile $0.0054, reviews $0.0015 per 10 at high priority. Owner updates estimated at the same $0.0015 per 10 (not measured; the stored `billing_cost_usd` is the real figure after the first run). No Q&A call: it cost $0.0054 a run for an always-empty result (dropped by Bryan, 2026-11-03).
 
-| | per run | per month (4.35 weekly runs) |
-|---|---|---|
-| profile + reviews 10 + updates 10 | $0.0084 | **$0.037** |
-| all 9 projects | | $0.33 |
+|                                   | per run | per month (4.35 weekly runs) |
+| --------------------------------- | ------- | ---------------------------- |
+| profile + reviews 10 + updates 10 | $0.0084 | **$0.037**                   |
+| all 9 projects                    |         | $0.33                        |
 
 Rollout is SBLV only: about **$0.04 a month** (was $0.06 with Q&A).
 
@@ -115,58 +133,94 @@ Rollout is SBLV only: about **$0.04 a month** (was $0.06 with Q&A).
 
 ```ts
 type GbpSummary = {
-  tracked: boolean;                 // false: no config, or inactive
+  tracked: boolean; // false: no config, or inactive
   placeId: string | null;
   cid: string | null;
   listingId: string | null;
-  lastCheckedAt: string | null;     // ISO
-  nextCheckAt: string | null;       // ISO, null for manual
+  lastCheckedAt: string | null; // ISO
+  nextCheckAt: string | null; // ISO, null for manual
   lastError: string | null;
   profile: null | {
-    capturedAt: string;             // ISO
+    capturedAt: string; // ISO
     title: string | null;
     primaryCategory: string | null;
     additionalCategories: string[];
     website: string | null;
     phone: string | null;
     address: string | null;
-    hours: Record<"monday"|"tuesday"|"wednesday"|"thursday"|"friday"|"saturday"|"sunday", string[]> | null;
-    hoursText: string | null;       // "Every day 09:00-21:00", "Mon-Fri 09:00-17:00, Sat-Sun closed"
+    hours: Record<
+      | "monday"
+      | "tuesday"
+      | "wednesday"
+      | "thursday"
+      | "friday"
+      | "saturday"
+      | "sunday",
+      string[]
+    > | null;
+    hoursText: string | null; // "Every day 09:00-21:00", "Mon-Fri 09:00-17:00, Sat-Sun closed"
     isClaimed: boolean | null;
     totalPhotos: number | null;
-    mapsUrl: string | null;         // https://www.google.com/maps?cid=<cid>
+    mapsUrl: string | null; // https://www.google.com/maps?cid=<cid>
   };
   rating: {
     value: number | null;
     reviewCount: number | null;
-    previousValue: number | null;       // previous snapshot; null on the first
+    previousValue: number | null; // previous snapshot; null on the first
     previousReviewCount: number | null;
-    valueChange: number | null;         // value - previousValue, 2 decimals
+    valueChange: number | null; // value - previousValue, 2 decimals
     reviewCountChange: number | null;
-    comparedTo: string | null;          // previous snapshot capturedAt, ISO
+    comparedTo: string | null; // previous snapshot capturedAt, ISO
   };
-  latestReviews: Array<{               // newest first, at most 5
+  latestReviews: Array<{
+    // newest first, at most 5
     reviewId: string | null;
     author: string | null;
     rating: number | null;
     text: string | null;
-    publishedAt: string | null;        // ISO
+    publishedAt: string | null; // ISO
     ownerReplied: boolean;
     ownerRepliedAt: string | null;
-    isNew: boolean;                    // first seen in the latest snapshot
+    isNew: boolean; // first seen in the latest snapshot
   }>;
-  newReviewCount: number | null;       // isNew among the latest snapshot's reviews; null when it did not collect reviews
-  ownerUpdates: { latestPostedAt: string | null; newCount: number; recent: Array<{ postedAt: string | null; text: string | null; url: string | null }> } | null;  // null: never collected
-  changes: Array<{ field: GbpField; from: string | null; to: string | null; detectedAt: string }>;  // last 90 days, newest first, at most 20
+  newReviewCount: number | null; // isNew among the latest snapshot's reviews; null when it did not collect reviews
+  ownerUpdates: {
+    latestPostedAt: string | null;
+    newCount: number;
+    recent: Array<{
+      postedAt: string | null;
+      text: string | null;
+      url: string | null;
+    }>;
+  } | null; // null: never collected
+  changes: Array<{
+    field: GbpField;
+    from: string | null;
+    to: string | null;
+    detectedAt: string;
+  }>; // last 90 days, newest first, at most 20
   driftFromExpected: Array<{
     field: "primaryCategory" | "additionalCategories" | "website" | "hours";
-    rule: "primary_category" | "forbidden_category" | "unexpected_category" | "website" | "hours";
-    expected: string | null;           // display text of the accepted value
+    rule:
+      | "primary_category"
+      | "forbidden_category"
+      | "unexpected_category"
+      | "website"
+      | "hours";
+    expected: string | null; // display text of the accepted value
     actual: string | null;
-    since: string;                     // ISO, first snapshot in the current unbroken run showing it
+    since: string; // ISO, first snapshot in the current unbroken run showing it
   }>;
 };
-type GbpField = "title" | "primaryCategory" | "additionalCategories" | "website" | "phone" | "address" | "hours" | "isClaimed";
+type GbpField =
+  | "title"
+  | "primaryCategory"
+  | "additionalCategories"
+  | "website"
+  | "phone"
+  | "address"
+  | "hours"
+  | "isClaimed";
 ```
 
 `changes.from` / `to` are display strings: categories joined with ", ", hours as `hoursText`, booleans as "yes"/"no".
@@ -186,19 +240,49 @@ Example (SBLV after the first run, trimmed):
     "capturedAt": "2026-11-09T14:00:41.000Z",
     "title": "Social Booth LV",
     "primaryCategory": "Photo booth",
-    "additionalCategories": ["Balloon artist", "Event management company", "Event planner", "Party equipment rental service"],
+    "additionalCategories": [
+      "Balloon artist",
+      "Event management company",
+      "Event planner",
+      "Party equipment rental service"
+    ],
     "website": "https://socialboothlv.com/",
     "phone": "+1702-291-8712",
     "address": "8400 Surfs Up Dr, Las Vegas, NV 89128",
-    "hours": { "monday": ["09:00-21:00"], "tuesday": ["09:00-21:00"], "wednesday": ["09:00-21:00"], "thursday": ["09:00-21:00"], "friday": ["09:00-21:00"], "saturday": ["09:00-21:00"], "sunday": ["09:00-21:00"] },
+    "hours": {
+      "monday": ["09:00-21:00"],
+      "tuesday": ["09:00-21:00"],
+      "wednesday": ["09:00-21:00"],
+      "thursday": ["09:00-21:00"],
+      "friday": ["09:00-21:00"],
+      "saturday": ["09:00-21:00"],
+      "sunday": ["09:00-21:00"]
+    },
     "hoursText": "Every day 09:00-21:00",
     "isClaimed": true,
     "totalPhotos": 115,
     "mapsUrl": "https://www.google.com/maps?cid=5590594803775798319"
   },
-  "rating": { "value": 5, "reviewCount": 113, "previousValue": null, "previousReviewCount": null, "valueChange": null, "reviewCountChange": null, "comparedTo": null },
+  "rating": {
+    "value": 5,
+    "reviewCount": 113,
+    "previousValue": null,
+    "previousReviewCount": null,
+    "valueChange": null,
+    "reviewCountChange": null,
+    "comparedTo": null
+  },
   "latestReviews": [
-    { "reviewId": "Ci9DQUlRQUNvZENodHljRjlvT2xoQ00xQlpTMUIzWWt0RlNFWTJOSGhRWWxrNU5sRRAB", "author": "Abigail Orberg", "rating": 5, "text": "Christine was amazing to work with from start to finish...", "publishedAt": "2026-10-29T14:38:59.000Z", "ownerReplied": false, "ownerRepliedAt": null, "isNew": false }
+    {
+      "reviewId": "Ci9DQUlRQUNvZENodHljRjlvT2xoQ00xQlpTMUIzWWt0RlNFWTJOSGhRWWxrNU5sRRAB",
+      "author": "Abigail Orberg",
+      "rating": 5,
+      "text": "Christine was amazing to work with from start to finish...",
+      "publishedAt": "2026-10-29T14:38:59.000Z",
+      "ownerReplied": false,
+      "ownerRepliedAt": null,
+      "isNew": false
+    }
   ],
   "newReviewCount": 0,
   "ownerUpdates": { "latestPostedAt": null, "newCount": 0, "recent": [] },

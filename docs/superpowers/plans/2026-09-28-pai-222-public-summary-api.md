@@ -18,20 +18,65 @@ The server accepts the key from EITHER header. It checks Bearer first, then `X-O
 The key is bound to one project (secret stored as `key:projectId`). A key that is valid only for other projects returns 404 `{"error":"not_found"}`. No valid key in either header returns 401 `{"error":"unauthorized"}`. A range outside `last_7_days | last_28_days | last_90_days` returns 422 (`{"error":"invalid_range"}`). The default range is `last_28_days`. Every response carries `Cache-Control: private, max-age=0`.
 
 ```json
-{ "project": {"id": "…", "domain": "socialboothlv.com"}, "generatedAt": "ISO",
-  "range": {"start": "YYYY-MM-DD", "end": "YYYY-MM-DD"},
-  "rankings": {"trackedKeywords": 0, "top10": 0, "improved": 0, "declined": 0, "lastCheckedAt": "ISO|null",
-    "keywords": [{"keyword": "", "device": "mobile", "position": 0, "previousPosition": 0, "url": ""}]},
-  "backlinks": {"backlinks": 0, "referringDomains": 0, "rank": 0, "capturedAt": "ISO|null"},
-  "audit": {"status": "", "pagesCrawled": 0, "startedAt": "ISO|null", "issuesBySeverity": {"critical": 0, "warning": 0, "info": 0}},
-  "gsc": {"connected": true, "totals": {"clicks": 0, "impressions": 0, "ctr": 0, "position": 0},
-    "prevTotals": {"clicks": 0, "impressions": 0, "ctr": 0, "position": 0},
-    "daily": [{"date": "YYYY-MM-DD", "clicks": 0, "impressions": 0}],
-    "topQueries": [{"query": "", "clicks": 0, "impressions": 0, "ctr": 0, "position": 0}]},
-  "ga4": {"connected": true, "totals": {"sessions": 0, "activeUsers": 0, "engagementRate": 0, "keyEvents": 0},
-    "prevTotals": {"sessions": 0, "activeUsers": 0, "engagementRate": 0, "keyEvents": 0},
-    "daily": [{"date": "YYYY-MM-DD", "sessions": 0}],
-    "sources": [{"source": "", "medium": "", "sessions": 0}]} }
+{
+  "project": { "id": "…", "domain": "socialboothlv.com" },
+  "generatedAt": "ISO",
+  "range": { "start": "YYYY-MM-DD", "end": "YYYY-MM-DD" },
+  "rankings": {
+    "trackedKeywords": 0,
+    "top10": 0,
+    "improved": 0,
+    "declined": 0,
+    "lastCheckedAt": "ISO|null",
+    "keywords": [
+      {
+        "keyword": "",
+        "device": "mobile",
+        "position": 0,
+        "previousPosition": 0,
+        "url": ""
+      }
+    ]
+  },
+  "backlinks": {
+    "backlinks": 0,
+    "referringDomains": 0,
+    "rank": 0,
+    "capturedAt": "ISO|null"
+  },
+  "audit": {
+    "status": "",
+    "pagesCrawled": 0,
+    "startedAt": "ISO|null",
+    "issuesBySeverity": { "critical": 0, "warning": 0, "info": 0 }
+  },
+  "gsc": {
+    "connected": true,
+    "totals": { "clicks": 0, "impressions": 0, "ctr": 0, "position": 0 },
+    "prevTotals": { "clicks": 0, "impressions": 0, "ctr": 0, "position": 0 },
+    "daily": [{ "date": "YYYY-MM-DD", "clicks": 0, "impressions": 0 }],
+    "topQueries": [
+      { "query": "", "clicks": 0, "impressions": 0, "ctr": 0, "position": 0 }
+    ]
+  },
+  "ga4": {
+    "connected": true,
+    "totals": {
+      "sessions": 0,
+      "activeUsers": 0,
+      "engagementRate": 0,
+      "keyEvents": 0
+    },
+    "prevTotals": {
+      "sessions": 0,
+      "activeUsers": 0,
+      "engagementRate": 0,
+      "keyEvents": 0
+    },
+    "daily": [{ "date": "YYYY-MM-DD", "sessions": 0 }],
+    "sources": [{ "source": "", "medium": "", "sessions": 0 }]
+  }
+}
 ```
 
 **Semantics this plan pins down.** The contract does not specify these. Relay them to CLIENT-SBLV-142 in the final task.
@@ -57,23 +102,23 @@ The key is bound to one project (secret stored as `key:projectId`). A key that i
 
 ## File Structure
 
-| File | Action | Responsibility |
-|---|---|---|
-| `src/server/lib/timingSafeEqual.ts` | create | Constant-time string compare (moved verbatim from `src/server/gdpr/storage-erasure.ts:30-39`) |
-| `src/server/gdpr/storage-erasure.ts` | modify | Import `timingSafeEqual` instead of its private copy |
-| `src/server/lib/gscErrors.ts` | modify | Gains `isExpectedGrantFailure` (moved from `GscService.ts:84-90`) so tests can import it without the heavy service |
-| `src/server/features/gsc/services/GscService.ts` | modify | Re-export `isExpectedGrantFailure` from the leaf; drop the local copy and the now-unused `GscApiError` import |
-| `src/server/features/rank-tracking/services/rankSummary.ts` | create | Pure `summarizeRankResults` + `RankSummary` type (extracted from `DashboardService.ts:122-164`) |
-| `src/server/features/dashboard/services/DashboardService.ts` | modify | Use `summarizeRankResults`; expose `getBacklinkSummary` on the `DashboardService` object |
-| `src/server/features/public-api/publicApiAuth.ts` (+ `.test.ts`) | create | Parse `OPENSEO_PUBLIC_API_KEYS`; `resolvePresentedKeys(headers)` (Bearer, then `X-OpenSEO-Key`); `resolveBoundProjects` (timing-safe, every presented key × every configured key) |
-| `src/server/features/public-api/publicSummaryRange.ts` (+ `.test.ts`) | create | Range enum parse (default/422), window dates, rank compare period |
-| `src/server/features/public-api/PublicSummaryService.ts` (+ `.test.ts`) | create | Section assembler with `Promise.allSettled` |
-| `src/server/features/public-api/publicSummaryHandler.ts` (+ `.test.ts`) | create | HTTP semantics: 401/404/422/500/200 + `Cache-Control` |
-| `src/routes/api/public/v1/projects/$projectId/summary.ts` | create | Thin raw file route; 404 in hosted mode |
-| `src/routeTree.gen.ts` | regenerated | By `vite build`; commit the regenerated file |
-| `src/env.d.ts` | modify | `OPENSEO_PUBLIC_API_KEYS?: string` |
-| `alchemy.run.ts` | modify | `OPENSEO_PUBLIC_API_KEYS: optionalSecret(...)` in `dataEnv` |
-| `.env.selfhost.example` | modify | Document the new optional secret |
+| File                                                                    | Action      | Responsibility                                                                                                                                                                    |
+| ----------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/server/lib/timingSafeEqual.ts`                                     | create      | Constant-time string compare (moved verbatim from `src/server/gdpr/storage-erasure.ts:30-39`)                                                                                     |
+| `src/server/gdpr/storage-erasure.ts`                                    | modify      | Import `timingSafeEqual` instead of its private copy                                                                                                                              |
+| `src/server/lib/gscErrors.ts`                                           | modify      | Gains `isExpectedGrantFailure` (moved from `GscService.ts:84-90`) so tests can import it without the heavy service                                                                |
+| `src/server/features/gsc/services/GscService.ts`                        | modify      | Re-export `isExpectedGrantFailure` from the leaf; drop the local copy and the now-unused `GscApiError` import                                                                     |
+| `src/server/features/rank-tracking/services/rankSummary.ts`             | create      | Pure `summarizeRankResults` + `RankSummary` type (extracted from `DashboardService.ts:122-164`)                                                                                   |
+| `src/server/features/dashboard/services/DashboardService.ts`            | modify      | Use `summarizeRankResults`; expose `getBacklinkSummary` on the `DashboardService` object                                                                                          |
+| `src/server/features/public-api/publicApiAuth.ts` (+ `.test.ts`)        | create      | Parse `OPENSEO_PUBLIC_API_KEYS`; `resolvePresentedKeys(headers)` (Bearer, then `X-OpenSEO-Key`); `resolveBoundProjects` (timing-safe, every presented key × every configured key) |
+| `src/server/features/public-api/publicSummaryRange.ts` (+ `.test.ts`)   | create      | Range enum parse (default/422), window dates, rank compare period                                                                                                                 |
+| `src/server/features/public-api/PublicSummaryService.ts` (+ `.test.ts`) | create      | Section assembler with `Promise.allSettled`                                                                                                                                       |
+| `src/server/features/public-api/publicSummaryHandler.ts` (+ `.test.ts`) | create      | HTTP semantics: 401/404/422/500/200 + `Cache-Control`                                                                                                                             |
+| `src/routes/api/public/v1/projects/$projectId/summary.ts`               | create      | Thin raw file route; 404 in hosted mode                                                                                                                                           |
+| `src/routeTree.gen.ts`                                                  | regenerated | By `vite build`; commit the regenerated file                                                                                                                                      |
+| `src/env.d.ts`                                                          | modify      | `OPENSEO_PUBLIC_API_KEYS?: string`                                                                                                                                                |
+| `alchemy.run.ts`                                                        | modify      | `OPENSEO_PUBLIC_API_KEYS: optionalSecret(...)` in `dataEnv`                                                                                                                       |
+| `.env.selfhost.example`                                                 | modify      | Document the new optional secret                                                                                                                                                  |
 
 Do **not** touch the review control plane: `.greptile/**`, `AGENTS.md`, `CLAUDE.md`, `.agents/skills/**`, `.github/**` (repo `CLAUDE.md:37`, `.github/CODEOWNERS`). Nothing in this plan needs them. If a papercut comes up, append it to `.agents/PAPERCUTS.md` with the `papercuts` skill (`CLAUDE.md:27-31`). That file is not control plane.
 
@@ -82,12 +127,14 @@ Do **not** touch the review control plane: `.greptile/**`, `AGENTS.md`, `CLAUDE.
 ## Facts the implementer must not rediscover
 
 **Repo / git**
+
 - Main checkout: `C:\Users\Brizzle\projects\tools\_active\open-seo` (branch `main`, 2 commits ahead of `origin/main`: `9dbaa54` SELFHOST_DOMAINS, `43e9ae3` papercut; the tree is clean). Remote `origin` = `https://github.com/brrhlv/open-seo.git`.
 - The worktree **already exists** (created while planning): `C:\Users\Brizzle\projects\tools\_active\open-seo-PAI-222` on branch `PAI-222/public-summary-api` from `main@43e9ae3`. It has **no** `node_modules` and **no** `.env.selfhost`, both of which are gitignored (`.gitignore:17`, `.gitignore:46` for `.alchemy/`).
 - Tooling: Node v25.1.0, pnpm 10.30.1. `.npmrc` sets `node-options=--max-old-space-size=4096`.
 - Shell: Git Bash. Every Bash call starts fresh, so no variables carry over between calls. Each command block below is self-contained.
 
 **Routing / auth**
+
 - The raw route template is `src/routes/api/health.ts:24-30` (`createFileRoute(path)({ server: { handlers: { GET } } })`). Handlers receive `{ request, params }`. `src/routes/api/auth/$.ts` is a second example.
 - Worker entry `src/server.ts`:
   - `handleFetch` (`:140-179`) dispatches `/agents/*` (`:155`) and, in self-host modes, `/mcp` (`:172-176`). Everything else goes to `appFetch(request)` (`:178`), so `/api/public/*` reaches the TanStack route with no global auth.
@@ -97,6 +144,7 @@ Do **not** touch the review control plane: `.greptile/**`, `AGENTS.md`, `CLAUDE.
 - A timing-safe compare already exists at `src/server/gdpr/storage-erasure.ts:30-39`. Task 2 moves it to a leaf so both callers share it.
 
 **Data reuse (all read-only; D1 or first-party Google)**
+
 - `DashboardService.getOverview` (`DashboardService.ts:110-120`) is **not** reused as a whole. It uses `Promise.all`, so one failing section fails all three, and its audit summary keeps only the top 3 issue types. Reuse its parts instead:
   - `RankTrackingRepository.getConfigsForProject` (`RankTrackingRepository.ts:37`) + `getLatestResults(configId, projectId, comparePeriod)` (`rankTrackingResults.ts:21`). Rows are `RankTrackingRow` with `desktop`/`mobile: { position, previousPosition, rankingUrl }` (`src/types/schemas/rank-tracking.ts:29-44`). Cap at 5 configs, the same as `MAX_CONFIGS_FOR_OVERVIEW` (`DashboardService.ts:23`).
   - `DashboardService.getBacklinkSummary(projectId, domain)` (`:200-220`) reads the latest stored snapshot only.
@@ -113,6 +161,7 @@ Do **not** touch the review control plane: `.greptile/**`, `AGENTS.md`, `CLAUDE.
 - Timestamps: SQLite defaults store `YYYY-MM-DD HH:MM:SS` in UTC, and Postgres and app writes store ISO (`.greptile/rules.md:90`). Normalize to ISO at the wire.
 
 **Tests** (repo `CLAUDE.md:15-25`)
+
 - Import the module under test statically.
 - Mock collaborators with `vi.hoisted` + `vi.mock(path, factory)`; `Ga4OrganicOverviewService.test.ts:1-17` is the template.
 - `beforeEach` sets default return values only; `clearMocks` and `restoreMocks` are on (`vitest.config.ts`).
@@ -120,6 +169,7 @@ Do **not** touch the review control plane: `.greptile/**`, `AGENTS.md`, `CLAUDE.
 - Run one file with `pnpm exec vitest run <path>`.
 
 **Cloudflare (read live via the API on 2026-09-28)**
+
 - `.env.selfhost` (main checkout only) defines `DATAFORSEO_API_KEY, ACCESS_ALLOWED_EMAILS, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, BETTER_AUTH_SECRET, SELFHOST_DOMAINS, OPENSEO_TELEMETRY_DISABLED, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID`. `TEAM_DOMAIN`/`POLICY_AUD` are unset, so **alchemy re-provisions the email Access app on every deploy** (`alchemy.run.ts` `resolveSelfHostAccess`, `emailAccessGate` in `alchemy.access.ts:61-81`, which only sets `domain` = the workers.dev host).
 - Access apps:
   - `0f0045d6-c514-4f7e-8beb-272de8318848` "open-seo selfhost". The id is shown for orientation only; the scripts look the app up by name/domain. Its destinations are `open-seo-selfhost.bryan-rivera-bfd.workers.dev` **and `seo.bryanrivera.ai`**; the second was added by hand (`.env.selfhost.example` says "Add the same hostname(s) to your Access application if you manage it yourself"). Its policy is "open-seo selfhost self-host users" (allow).
@@ -132,10 +182,12 @@ Do **not** touch the review control plane: `.greptile/**`, `AGENTS.md`, `CLAUDE.
   - Our worker's 401 is `{"error":"unauthorized"}`. Tell the two apart by the `error` value.
 
 **Deploy on Windows** (commit `43e9ae3`, `.agents/PAPERCUTS.md`)
+
 - `pnpm deploy:selfhost` passes preflight, build and typecheck, then dies at the `alchemy` script with `'NODE_OPTIONS' is not recognized`: `package.json` `"alchemy": "NODE_OPTIONS=\"$NODE_OPTIONS --experimental-strip-types\" alchemy"` runs under cmd.exe. The working path is to run the same four steps by hand in **Git Bash** from the **main checkout** (which has `.env.selfhost`, `node_modules`, `.alchemy/`). Alchemy state is in the Cloudflare state store (`alchemy.run.ts:302-305`). Details are in Task 9.
 - There is no DB schema change, so no migrations.
 
 **Consumer (SBLV)**
+
 - Repo: `C:\Users\Brizzle\projects\clients\socialbooth-lv\socialboothlv-site` (Vercel-linked, project `socialboothlv-site`).
 - Vercel CLI 59.20.0: `vercel env add <name> <env> --sensitive --yes` reads the value from stdin. `--yes` on `preview` means all branches.
 - Env names: `OPENSEO_API_KEY`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` (Sensitive); `OPENSEO_API_URL=https://seo.bryanrivera.ai`, `OPENSEO_PROJECT_ID=c65ed7c9-ee05-4b6d-a61f-8817c7a003ae`.
@@ -143,6 +195,7 @@ Do **not** touch the review control plane: `.greptile/**`, `AGENTS.md`, `CLAUDE.
 **Secret hygiene:** never `echo`/`cat`/`set -x` a key, client secret or `.env.selfhost`. Every command below keeps values in shell variables or in files under the working dir `D="$HOME/.pai222"`, which Task 12 deletes.
 
 **One working dir for bash and python (do not use `/tmp`).** Git Bash `/tmp` is `%LOCALAPPDATA%\Temp`, but the native Windows python (`/c/Python312`) resolves `/tmp` to `C:\tmp`, so the two tools would read and write different files. Every block below therefore:
+
 - uses `D="$HOME/.pai222"; mkdir -p "$D"`;
 - lets **bash** do all file reads and writes (`curl -o`, `>` redirects, `< file` into python's stdin);
 - hands python a path only as a Windows path via an env var (`SNAP_W="$(cygpath -w "$D/…")"`, read with `os.environ[...]`).
@@ -160,6 +213,7 @@ Do **not** touch the review control plane: `.greptile/**`, `AGENTS.md`, `CLAUDE.
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo-PAI-222 && git status -sb && git log --oneline -1 && pnpm install --frozen-lockfile
 ```
+
 Expected: `## PAI-222/public-summary-api`, HEAD `43e9ae3`, install completes.
 
 - [ ] **Step 2: Baseline test run**
@@ -167,6 +221,7 @@ Expected: `## PAI-222/public-summary-api`, HEAD `43e9ae3`, install completes.
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo-PAI-222 && pnpm exec vitest run src/server/features/gsc src/server/features/ga4 src/server/features/rank-tracking
 ```
+
 Expected: PASS. If something fails before any change, stop and report it; do not fix unrelated tests.
 
 ---
@@ -174,6 +229,7 @@ Expected: PASS. If something fails before any change, stop and report it; do not
 ### Task 2: Move shared helpers to leaf modules (refactor under green)
 
 **Files:**
+
 - Create: `src/server/lib/timingSafeEqual.ts`
 - Modify: `src/server/gdpr/storage-erasure.ts:30-39` (delete the local fn, add the import)
 - Modify: `src/server/lib/gscErrors.ts` (append `isExpectedGrantFailure`)
@@ -310,7 +366,7 @@ async function getRankSummary(projectId: string): Promise<RankSummary | null> {
 }
 ```
 
-  - Change the export object (lines 297-301) to:
+- Change the export object (lines 297-301) to:
 
 ```ts
 export const DashboardService = {
@@ -326,6 +382,7 @@ export const DashboardService = {
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo-PAI-222 && pnpm exec tsc --noEmit && pnpm exec vitest run src/server/features/gsc src/server/features/rank-tracking src/server/features/ga4 && pnpm exec oxlint src/server/lib src/server/gdpr src/server/features/gsc src/server/features/dashboard src/server/features/rank-tracking --type-aware
 ```
+
 Expected: tsc clean, tests PASS, no lint errors.
 
 - [ ] **Step 8: Commit**
@@ -344,6 +401,7 @@ EOF
 ### Task 3: Key parsing and key → project binding (Bearer or X-OpenSEO-Key)
 
 **Files:**
+
 - Create: `src/server/features/public-api/publicApiAuth.test.ts`
 - Create: `src/server/features/public-api/publicApiAuth.ts`
 
@@ -378,7 +436,10 @@ describe("resolvePresentedKeys", () => {
   it("reads Bearer first, then X-OpenSEO-Key, ignoring other schemes and blanks", () => {
     expect(
       resolvePresentedKeys(
-        new Headers({ authorization: `Bearer ${KEY_A}`, "x-openseo-key": KEY_B }),
+        new Headers({
+          authorization: `Bearer ${KEY_A}`,
+          "x-openseo-key": KEY_B,
+        }),
       ),
     ).toEqual([KEY_A, KEY_B]);
     expect(
@@ -427,6 +488,7 @@ describe("resolveBoundProjects", () => {
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo-PAI-222 && pnpm exec vitest run src/server/features/public-api/publicApiAuth.test.ts
 ```
+
 Expected: FAIL with `Failed to resolve import "./publicApiAuth"` (or `Cannot find module`).
 
 - [ ] **Step 3: Implement `publicApiAuth.ts`**
@@ -491,6 +553,7 @@ export function resolveBoundProjects(
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo-PAI-222 && pnpm exec vitest run src/server/features/public-api/publicApiAuth.test.ts
 ```
+
 Expected: PASS (10 tests).
 
 - [ ] **Step 5: Commit**
@@ -509,6 +572,7 @@ EOF
 ### Task 4: Range parsing and window dates
 
 **Files:**
+
 - Create: `src/server/features/public-api/publicSummaryRange.test.ts`
 - Create: `src/server/features/public-api/publicSummaryRange.ts`
 
@@ -537,12 +601,15 @@ describe("resolvePublicSummaryDates", () => {
     ["last_7_days", "2026-09-19"],
     ["last_28_days", "2026-08-29"],
     ["last_90_days", "2026-06-28"],
-  ] as const)("%s covers N inclusive days ending 3 days ago", (range, start) => {
-    expect(resolvePublicSummaryDates(range, NOW)).toEqual({
-      start,
-      end: "2026-09-25",
-    });
-  });
+  ] as const)(
+    "%s covers N inclusive days ending 3 days ago",
+    (range, start) => {
+      expect(resolvePublicSummaryDates(range, NOW)).toEqual({
+        start,
+        end: "2026-09-25",
+      });
+    },
+  );
 });
 ```
 
@@ -551,6 +618,7 @@ describe("resolvePublicSummaryDates", () => {
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo-PAI-222 && pnpm exec vitest run src/server/features/public-api/publicSummaryRange.test.ts
 ```
+
 Expected: FAIL with `Failed to resolve import "./publicSummaryRange"`.
 
 - [ ] **Step 3: Implement `publicSummaryRange.ts`**
@@ -618,6 +686,7 @@ export function resolvePublicSummaryDates(
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo-PAI-222 && pnpm exec vitest run src/server/features/public-api/publicSummaryRange.test.ts
 ```
+
 Expected: PASS (4 tests).
 
 - [ ] **Step 5: Commit**
@@ -636,6 +705,7 @@ EOF
 ### Task 5: Section assembler (`PublicSummaryService`)
 
 **Files:**
+
 - Create: `src/server/features/public-api/PublicSummaryService.test.ts`
 - Create: `src/server/features/public-api/PublicSummaryService.ts`
 
@@ -923,6 +993,7 @@ describe("PublicSummaryService.getSummary", () => {
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo-PAI-222 && pnpm exec vitest run src/server/features/public-api/PublicSummaryService.test.ts
 ```
+
 Expected: FAIL with `Failed to resolve import "./PublicSummaryService"`.
 
 - [ ] **Step 3: Implement `PublicSummaryService.ts`**
@@ -1150,7 +1221,10 @@ async function getGsc(projectId: string, dates: SummaryDates) {
   } catch (error) {
     // Unlinked, or a dead/denied grant: the same "connect" state the in-app
     // Search Performance page shows (searchPerformance.ts).
-    if (error instanceof GscNotConnectedError || isExpectedGrantFailure(error)) {
+    if (
+      error instanceof GscNotConnectedError ||
+      isExpectedGrantFailure(error)
+    ) {
       return { connected: false as const };
     }
     throw error;
@@ -1242,6 +1316,7 @@ If `tsc` rejects `overview.current`/`overview.trend`/`sources.rows` because the 
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo-PAI-222 && pnpm exec vitest run src/server/features/public-api/PublicSummaryService.test.ts && pnpm exec tsc --noEmit
 ```
+
 Expected: PASS (4 tests); tsc clean.
 
 - [ ] **Step 5: Commit**
@@ -1260,6 +1335,7 @@ EOF
 ### Task 6: HTTP handler
 
 **Files:**
+
 - Create: `src/server/features/public-api/publicSummaryHandler.test.ts`
 - Create: `src/server/features/public-api/publicSummaryHandler.ts`
 
@@ -1373,6 +1449,7 @@ describe("handlePublicSummaryRequest", () => {
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo-PAI-222 && pnpm exec vitest run src/server/features/public-api/publicSummaryHandler.test.ts
 ```
+
 Expected: FAIL with `Failed to resolve import "./publicSummaryHandler"`.
 
 - [ ] **Step 3: Implement `publicSummaryHandler.ts`**
@@ -1436,6 +1513,7 @@ export async function handlePublicSummaryRequest(input: {
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo-PAI-222 && pnpm exec vitest run src/server/features/public-api
 ```
+
 Expected: PASS (all 4 public-api files, 27 tests: auth 10, range 4, service 4, handler 9).
 
 - [ ] **Step 5: Commit**
@@ -1454,6 +1532,7 @@ EOF
 ### Task 7: Route file, secret wiring, full checks
 
 **Files:**
+
 - Create: `src/routes/api/public/v1/projects/$projectId/summary.ts`
 - Regenerated: `src/routeTree.gen.ts`
 - Modify: `src/env.d.ts` (after `OPENROUTER_MODEL?: string;`, line 64)
@@ -1529,11 +1608,13 @@ If `tsc` reports the handler context as implicitly `any` after regeneration, ann
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo-PAI-222 && pnpm build && git status --short src/routeTree.gen.ts && grep -c "api/public/v1/projects/\$projectId/summary" src/routeTree.gen.ts
 ```
+
 Expected: the build succeeds, `routeTree.gen.ts` shows as modified, and grep prints a count ≥ 1.
 
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo-PAI-222 && pnpm exec prettier --write 'src/routes/api/public/v1/projects/$projectId/summary.ts' src/env.d.ts alchemy.run.ts && pnpm test && pnpm lint && pnpm knip && pnpm format:check
 ```
+
 Expected: all green. If `knip` flags an export introduced by this plan, un-export it (keep it module-local). Do not add knip ignores.
 
 - [ ] **Step 6: Commit**
@@ -1571,6 +1652,7 @@ EOF
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo && git status --short && git merge --ff-only PAI-222/public-summary-api && git log --oneline -10
 ```
+
 Expected: the tree is clean before the merge and the fast-forward succeeds. The log shows the PAI-222 commits on top of `43e9ae3`: the plan-doc commits (`docs(plan): PAI-222 public summary API` and `docs(plan): PAI-222 review fixes`) plus the 6 implementation commits from Tasks 2-7 (refactor, auth, range, service, handler, route), 8 in total. Adjust the count if any task was split.
 
 ---
@@ -1584,6 +1666,7 @@ Expected: the tree is clean before the merge and the fast-forward succeeds. The 
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo && if grep -q '^OPENSEO_PUBLIC_API_KEYS=' .env.selfhost; then echo "already set — not regenerating"; else KEY=$(openssl rand -hex 32) && printf '\n# PAI-222 public summary API (SBLV admin)\nOPENSEO_PUBLIC_API_KEYS=%s:c65ed7c9-ee05-4b6d-a61f-8817c7a003ae\n' "$KEY" >> .env.selfhost && unset KEY && echo "added"; fi; grep -c '^OPENSEO_PUBLIC_API_KEYS=' .env.selfhost
 ```
+
 Expected: `added` (or `already set`), then `1`.
 
 - [ ] **Step 2: Snapshot the FULL email Access app and install the restore helper.** Alchemy re-provisions this app on deploy (see Facts). The app is found by name/domain, not by a hard-coded id, in case alchemy ever recreates it.
@@ -1666,6 +1749,7 @@ rm -f "$D/email-app.live.json" "$D/email-app.put.json"
 SH
 ls "$D"
 ```
+
 Expected: `find_email_app.py  restore-email-app.sh  restore_email_app.py`.
 
 2b. Save the full snapshot. Bash does every file write; python only filters stdin to stdout.
@@ -1673,6 +1757,7 @@ Expected: `find_email_app.py  restore-email-app.sh  restore_email_app.py`.
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo && set -a && . ./.env.selfhost && set +a && D="$HOME/.pai222" && BASE="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/access" && APP_ID=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$BASE/apps?per_page=100" | python "$(cygpath -w "$D/find_email_app.py")") && curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$BASE/apps/$APP_ID" | python -c "import json,sys; d=json.load(sys.stdin); assert d['success'], d.get('errors'); json.dump(d['result'], sys.stdout)" > "$D/email-app.snapshot.json" && python -c "import json,sys; a=json.load(sys.stdin); print(a['id'], a['name'], [d['uri'] for d in a.get('destinations',[])], [(p.get('name'), p.get('reusable')) for p in a.get('policies',[])])" < "$D/email-app.snapshot.json"
 ```
+
 Expected: `0f0045d6-c514-4f7e-8beb-272de8318848 open-seo selfhost ['open-seo-selfhost.bryan-rivera-bfd.workers.dev', 'seo.bryanrivera.ai'] [('open-seo selfhost self-host users', True)]`. The flag may print `None` if the API omits `reusable`; the helper then falls back to the `/access/policies` id list. **Record the app id in the ticket log.** If the snapshot does not include `seo.bryanrivera.ai`, stop: the gate is already broken, and restoring from this snapshot would not fix it.
 
 - [ ] **Step 3: Deploy.** Run the `deploy:selfhost` steps by hand in Git Bash; this works around the cmd.exe `NODE_OPTIONS` papercut from `43e9ae3`.
@@ -1680,9 +1765,11 @@ Expected: `0f0045d6-c514-4f7e-8beb-272de8318848 open-seo selfhost ['open-seo-sel
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo && node scripts/selfhost-deploy-preflight.mjs && pnpm exec vite build --mode selfhost && pnpm exec tsc --noEmit && NODE_OPTIONS="--max-old-space-size=4096 --experimental-strip-types" ./node_modules/.bin/alchemy deploy --env-file .env.selfhost --stage selfhost
 ```
+
 Run it with a 600000 ms timeout. Expected: alchemy reports the `open-seo-selfhost` worker updated and no resources deleted.
 
 Fallbacks, in order:
+
 1. `pnpm --config.script-shell="C:\\Program Files\\Git\\bin\\bash.exe" deploy:selfhost` makes pnpm run the script under bash.
 2. If alchemy fails for a reason other than `NODE_OPTIONS`, stop and report the last 40 lines of output. **Do not** use `wrangler deploy` as a fallback: alchemy owns the bindings, secrets and state, and a wrangler deploy would drift from them.
 3. The same failure twice means stop and report (browser-automation rule: stop after 2 identical failures).
@@ -1692,6 +1779,7 @@ Fallbacks, in order:
 ```bash
 FORCE=0 bash "$HOME/.pai222/restore-email-app.sh"
 ```
+
 The script finds the live app by name/domain. If the live destinations are missing any of the snapshot's, it PUTs the **full saved snapshot** back to the live app id. Read-only fields (`id`, `uid`, `aud`, `created_at`, `updated_at`, `self_hosted_domains`) are stripped. Reusable policies are sent as `{id, precedence}` references, and legacy app-scoped policies are sent inline with their server fields stripped. It prints `fields that will change vs. live:`, which should be `['destinations']` only; anything else means alchemy changed the app and should be noted.
 
 Expected: `destinations intact (app <id>) — no restore`, or `RESTORED True [] [..., 'seo.bryanrivera.ai']`. Run the smoke test in Step 5 after either outcome. If the restore was needed, note in the ticket log that every alchemy deploy drops the hand-added hostname (a follow-up ticket could teach `emailAccessGate` about `SELFHOST_DOMAINS`).
@@ -1701,6 +1789,7 @@ Expected: `destinations intact (app <id>) — no restore`, or `RESTORED True [] 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" https://seo.bryanrivera.ai/api/public/v1/projects/c65ed7c9-ee05-4b6d-a61f-8817c7a003ae/summary
 ```
+
 Expected: `401` (Access edge `invalid_token`; the path app does not exist yet).
 
 ---
@@ -1720,6 +1809,7 @@ if not d.get('success'): sys.exit(1)
 sys.stdout.write('CF_SVC_TOKEN_ID=%s\nCF_CLIENT_ID=%s\nCF_CLIENT_SECRET=%s\n' % (r['id'], r['client_id'], r['client_secret']))
 " > "$D/cf.env"; grep -c '^CF_CLIENT_SECRET=.' "$D/cf.env" && grep '^CF_SVC_TOKEN_ID=' "$D/cf.env" >> "$D/ids.env"
 ```
+
 `$D/ids.env` holds only non-secret resource ids, for the ticket log and for Rollback.
 Expected: stderr shows `success True [] token_id <uuid> expires_at <date ~2027-09-28>`, then `1`. Record `token_id` and `expires_at` for the ticket log. If the output is `0`, delete the empty file (`rm -f "$HOME/.pai222/cf.env"`) before retrying.
 
@@ -1733,6 +1823,7 @@ import json,sys; d=json.load(sys.stdin); r=d.get('result') or {}
 print('app', d.get('success'), d.get('errors'), r.get('id'), [x.get('uri') for x in r.get('destinations',[])], [p.get('decision') for p in r.get('policies',[])], file=sys.stderr)
 print(r.get('id') or 'ERR')") && case "$APP_ID" in ERR*) exit 1;; esac && echo "ACCESS_APP_ID=$APP_ID" >> "$D/ids.env" && cat "$D/ids.env"
 ```
+
 Expected: `policy <uuid>`, then `app True [] <uuid> ['seo.bryanrivera.ai/api/public'] ['non_identity']`, then `ids.env` listing `CF_SVC_TOKEN_ID`, `ACCESS_POLICY_ID`, `ACCESS_APP_ID` (non-secret; printing them is fine). Record all three for the ticket log. If the app POST fails after the policy was created, run Rollback R1 for the policy before retrying.
 
 Access applies the most specific path, so `seo.bryanrivera.ai/api/public/*` now uses the service-token app only, and every other path keeps the email app. Access path apps cover sub-paths, as the existing `crm.bryanrivera.ai/rest` app shows.
@@ -1772,18 +1863,18 @@ unset KEY CF OUT
 
 Expected:
 
-| # | Expect |
-|---|---|
-| 1 | `401` or `403` from the Access edge: body `{"error":"invalid_token",…}` or HTML, **not** `{"error":"unauthorized"}` |
-| 2 | `401 {"error":"unauthorized"}` (the worker) |
-| 3 | `404 {"error":"not_found"}` |
-| 4 | `422 {"error":"invalid_range"}` |
-| 5x | `200` with only `X-OpenSEO-Key` (the consumer's second header is sufficient on its own) |
-| 5y | `401 {"error":"unauthorized"}` with only a wrong `X-OpenSEO-Key` |
-| 5z | `200`: wrong Bearer plus valid `X-OpenSEO-Key` is accepted |
+| #        | Expect                                                                                                                                                                                                                                                                                                                                            |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1        | `401` or `403` from the Access edge: body `{"error":"invalid_token",…}` or HTML, **not** `{"error":"unauthorized"}`                                                                                                                                                                                                                               |
+| 2        | `401 {"error":"unauthorized"}` (the worker)                                                                                                                                                                                                                                                                                                       |
+| 3        | `404 {"error":"not_found"}`                                                                                                                                                                                                                                                                                                                       |
+| 4        | `422 {"error":"invalid_range"}`                                                                                                                                                                                                                                                                                                                   |
+| 5x       | `200` with only `X-OpenSEO-Key` (the consumer's second header is sufficient on its own)                                                                                                                                                                                                                                                           |
+| 5y       | `401 {"error":"unauthorized"}` with only a wrong `X-OpenSEO-Key`                                                                                                                                                                                                                                                                                  |
+| 5z       | `200`: wrong Bearer plus valid `X-OpenSEO-Key` is accepted                                                                                                                                                                                                                                                                                        |
 | 5 (full) | Both headers, as the consumer sends them: `HTTP/… 200`; `cache-control: private, max-age=0`; keys `audit, backlinks, ga4, generatedAt, gsc, project, range, rankings`; `project.domain` = `socialboothlv.com`; no section shows `error` (an `error` section is acceptable only if its code explains it, e.g. `ga4_reconnect_required`; record it) |
-| 6 | `302 https://dark-sea-f641.cloudflareaccess.com/…`: the rest of the app is still email-gated |
-| 7 | `401`/`403`: the service token does **not** open non-`/api/public` paths |
+| 6        | `302 https://dark-sea-f641.cloudflareaccess.com/…`: the rest of the app is still email-gated                                                                                                                                                                                                                                                      |
+| 7        | `401`/`403`: the service token does **not** open non-`/api/public` paths                                                                                                                                                                                                                                                                          |
 
 If checks 2/1 show Access consuming the `Authorization: Bearer` header (an Access `invalid_token` instead of the worker's `unauthorized`), 5x and 5z still prove the contract works through `X-OpenSEO-Key`, which the consumer always sends. Record this in the ticket and continue; see Open risk 2. If 5x fails, stop and report.
 
@@ -1803,6 +1894,7 @@ printf '%s' "$CF_CLIENT_SECRET" | vercel env add CF_ACCESS_CLIENT_SECRET "$T" --
 printf '%s' "https://seo.bryanrivera.ai" | vercel env add OPENSEO_API_URL "$T" --no-sensitive --yes --force >/dev/null && \
 printf '%s' "c65ed7c9-ee05-4b6d-a61f-8817c7a003ae" | vercel env add OPENSEO_PROJECT_ID "$T" --no-sensitive --yes --force >/dev/null && echo "$T ok"; done; unset KEY; vercel env ls 2>/dev/null | grep -E "OPENSEO_|CF_ACCESS_"
 ```
+
 Expected: `production ok`, `preview ok`, and `vercel env ls` lists all five names for Production and Preview. The values show as Encrypted or Sensitive. If `--no-sensitive` is rejected, drop that flag for the two plain vars.
 
 - [ ] **Step 2: Delete the secret file now.** `$D` has no NTFS permission protection, so do not leave it there. Keep the non-secret files (`ids.env`, `email-app.snapshot.json`, the restore helpers) for Rollback until Task 14.
@@ -1810,6 +1902,7 @@ Expected: `production ok`, `preview ok`, and `vercel env ls` lists all five name
 ```bash
 D="$HOME/.pai222" && rm -f "$D/cf.env" && ls -A "$D" && grep -rl "CF_CLIENT_SECRET\|OPENSEO_PUBLIC_API_KEYS" "$D" | wc -l
 ```
+
 Expected: the listing shows only `email-app.snapshot.json  find_email_app.py  ids.env  restore-email-app.sh  restore_email_app.py`, then `0`. The CF client secret now lives only in Vercel (Sensitive). If it is ever needed again, rotate the token instead: `POST …/access/service_tokens/{id}/rotate`.
 
 ---
@@ -1823,6 +1916,7 @@ Expected: the listing shows only `email-app.snapshot.json  find_email_app.py  id
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo && git push origin main && git push origin PAI-222/public-summary-api && git status -sb
 ```
+
 Expected: both pushes succeed; `## main...origin/main` with no ahead/behind.
 
 - [ ] **Step 2: Remove the worktree** (the branch stays on origin as a record)
@@ -1830,6 +1924,7 @@ Expected: both pushes succeed; `## main...origin/main` with no ahead/behind.
 ```bash
 cd /c/Users/Brizzle/projects/tools/_active/open-seo && git worktree remove ../open-seo-PAI-222 && git branch -d PAI-222/public-summary-api && git worktree list
 ```
+
 Expected: only the main checkout is listed.
 
 ---
@@ -1837,6 +1932,7 @@ Expected: only the main checkout is listed.
 ### Task 14: Update the tickets
 
 **Files:**
+
 - Modify: `C:\Users\Brizzle\vault\7-Systems\tickets\PAI-222-openseo-public-summary-api.md`
 - Modify: `C:\Users\Brizzle\vault\7-Systems\tickets\CLIENT-SBLV-142-admin-v2-wire-live-data-sources.md` (log line only; find the exact filename with `ls ~/vault/7-Systems/tickets/ | grep CLIENT-SBLV-142`)
 
@@ -1865,6 +1961,7 @@ EOF
 ```bash
 grep -c "ACCESS_APP_ID=" /c/Users/Brizzle/vault/7-Systems/tickets/PAI-222-openseo-public-summary-api.md && rm -rf "$HOME/.pai222" && ls -d "$HOME/.pai222" 2>/dev/null | wc -l
 ```
+
 Expected: `1`, then `0`. The email-app snapshot is gone after this. A later rollback restores destinations by hand-listing them (`open-seo-selfhost.bryan-rivera-bfd.workers.dev`, `seo.bryanrivera.ai`), as noted in Rollback R3.
 
 ---
@@ -1879,6 +1976,7 @@ Use this if live verification fails in a way that cannot be fixed forward, or if
 cd /c/Users/Brizzle/projects/tools/_active/open-seo && set -a && . ./.env.selfhost && { [ -f "$HOME/.pai222/ids.env" ] && . "$HOME/.pai222/ids.env"; true; } && set +a && BASE="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/access" && \
 for pair in "apps:${ACCESS_APP_ID:-}" "policies:${ACCESS_POLICY_ID:-}" "service_tokens:${CF_SVC_TOKEN_ID:-}"; do kind=${pair%%:*}; id=${pair#*:}; [ -z "$id" ] && { echo "$kind: no id recorded — skip (check the ticket log)"; continue; }; curl -s -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$BASE/$kind/$id" | python -c "import json,sys; d=json.load(sys.stdin); print('$kind', '$id', 'deleted', d.get('success'), d.get('errors'))"; done
 ```
+
 If `ids.env` is gone, export the three ids from the ticket log first (`ACCESS_APP_ID=… ACCESS_POLICY_ID=… CF_SVC_TOKEN_ID=…` before the command). Expected: three `deleted True []` lines. Afterwards, `seo.bryanrivera.ai/api/public/*` falls back to the email app. The endpoint is then unreachable for the service token, and a request without credentials gets 401 at the Access edge.
 
 - [ ] **R2: Restore the email app from the saved snapshot** (skip if Task 9 Step 4 reported intact destinations and nothing changed since)
@@ -1886,6 +1984,7 @@ If `ids.env` is gone, export the three ids from the ticket log first (`ACCESS_AP
 ```bash
 FORCE=1 bash "$HOME/.pai222/restore-email-app.sh"
 ```
+
 Expected: `RESTORED True [] [...]`, with the snapshot's destinations.
 
 - [ ] **R3: If `~/.pai222` no longer exists**, restore the destinations in the Zero Trust dashboard (Access → Applications → "open-seo selfhost" → Overview → Public hostnames): `open-seo-selfhost.bryan-rivera-bfd.workers.dev` and `seo.bryanrivera.ai`, with policy "open-seo selfhost self-host users". Bryan does this dashboard step.
