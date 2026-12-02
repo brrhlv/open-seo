@@ -1,4 +1,5 @@
 import { getAuth } from "@/lib/auth";
+import { findOAuthAccountRowId } from "@/server/lib/oauthAccountRow";
 import type { OnboardingChatAgent } from "@/server/features/onboarding/OnboardingChatAgent";
 import type { SamChatAgent } from "@/server/features/sam/SamChatAgent";
 import { captureServerError } from "@/server/lib/posthog";
@@ -132,12 +133,14 @@ async function revokeGoogleAccount(
 ): Promise<GoogleRevocationResult> {
   let accessToken: string | undefined;
   try {
+    const accountRowId = await findOAuthAccountRowId({
+      userId,
+      providerId: account.providerId,
+      accountId: account.accountId,
+    });
+    if (!accountRowId) return { ...account, status: "token_unavailable" };
     const result = await getAuth().api.getAccessToken({
-      body: {
-        userId,
-        providerId: account.providerId,
-        accountId: account.accountId,
-      },
+      body: { userId, accountId: accountRowId },
     });
     accessToken = result?.accessToken;
   } catch {

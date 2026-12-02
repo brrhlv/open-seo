@@ -14,6 +14,7 @@ import {
   Ga4TokenError,
 } from "@/server/lib/ga4Errors";
 import { GA4_OAUTH_PROVIDER_ID } from "@/shared/ga4";
+import { findOAuthAccountRowId } from "./oauthAccountRow";
 import { scopedAccessToken } from "./sharedAccessTokens";
 
 const GA4_ADMIN_API_BASE = "https://analyticsadmin.googleapis.com/v1beta";
@@ -148,12 +149,16 @@ async function getGa4AccessToken(opts: {
   }
   let result: { accessToken?: string } | undefined;
   try {
+    const accountRowId = await findOAuthAccountRowId({
+      userId: opts.userId,
+      providerId: GA4_OAUTH_PROVIDER_ID,
+      accountId: opts.ga4AccountId,
+    });
+    if (!accountRowId) {
+      throw new Error("No google-analytics grant for this user and account.");
+    }
     result = await getAuth().api.getAccessToken({
-      body: {
-        providerId: GA4_OAUTH_PROVIDER_ID,
-        userId: opts.userId,
-        accountId: opts.ga4AccountId,
-      },
+      body: { userId: opts.userId, accountId: accountRowId },
     });
   } catch (error) {
     throw new Ga4TokenError(

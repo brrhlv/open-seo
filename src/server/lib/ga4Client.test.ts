@@ -15,12 +15,18 @@ import {
 
 const mocks = vi.hoisted(() => ({
   getAccessToken: vi.fn(),
+  findOAuthAccountRowId: vi.fn(
+    async (): Promise<string | null> => "acct_row_1",
+  ),
   getServiceAccountAccessToken: vi.fn<(scope: string) => Promise<string>>(),
   fetch: vi.fn<typeof fetch>(),
 }));
 
 vi.mock("@/lib/auth", () => ({
   getAuth: () => ({ api: { getAccessToken: mocks.getAccessToken } }),
+}));
+vi.mock("./oauthAccountRow", () => ({
+  findOAuthAccountRowId: mocks.findOAuthAccountRowId,
 }));
 vi.mock(
   "@/server/features/google-sa/serviceAccountGrant",
@@ -94,12 +100,13 @@ describe("ga4Client admin API", () => {
         accountDisplayName: "Client",
       },
     ]);
+    expect(mocks.findOAuthAccountRowId).toHaveBeenCalledWith({
+      userId: "u1",
+      providerId: "google-analytics",
+      accountId: "google-sub-a",
+    });
     expect(mocks.getAccessToken).toHaveBeenCalledWith({
-      body: {
-        providerId: "google-analytics",
-        userId: "u1",
-        accountId: "google-sub-a",
-      },
+      body: { userId: "u1", accountId: "acct_row_1" },
     });
     const secondUrl = mocks.fetch.mock.calls[1]?.[0];
     const secondUrlText =
@@ -317,12 +324,13 @@ describe("ga4Client data API", () => {
     }).runReport(reportRequest);
 
     expect(result.rowCount).toBe(1);
+    expect(mocks.findOAuthAccountRowId).toHaveBeenCalledWith({
+      userId: "user_1",
+      providerId: "google-analytics",
+      accountId: "account_1",
+    });
     expect(mocks.getAccessToken).toHaveBeenCalledWith({
-      body: {
-        providerId: "google-analytics",
-        userId: "user_1",
-        accountId: "account_1",
-      },
+      body: { userId: "user_1", accountId: "acct_row_1" },
     });
     expect(mocks.fetch).toHaveBeenCalledWith(
       "https://analyticsdata.googleapis.com/v1beta/properties/123:runReport",

@@ -7,12 +7,18 @@ import {
 
 const mocks = vi.hoisted(() => ({
   getAccessToken: vi.fn(),
+  findOAuthAccountRowId: vi.fn(
+    async (): Promise<string | null> => "acct_row_1",
+  ),
   getServiceAccountAccessToken: vi.fn<(scope: string) => Promise<string>>(),
   fetch: vi.fn<typeof fetch>(),
 }));
 
 vi.mock("@/lib/auth", () => ({
   getAuth: () => ({ api: { getAccessToken: mocks.getAccessToken } }),
+}));
+vi.mock("./oauthAccountRow", () => ({
+  findOAuthAccountRowId: mocks.findOAuthAccountRowId,
 }));
 vi.mock(
   "@/server/features/google-sa/serviceAccountGrant",
@@ -61,12 +67,13 @@ describe("gscClient", () => {
       gscAccountId: "google-sub-a",
     }).listSites();
 
+    expect(mocks.findOAuthAccountRowId).toHaveBeenCalledWith({
+      userId: "u1",
+      providerId: "google-search-console",
+      accountId: "google-sub-a",
+    });
     expect(mocks.getAccessToken).toHaveBeenCalledWith({
-      body: {
-        providerId: "google-search-console",
-        userId: "u1",
-        accountId: "google-sub-a",
-      },
+      body: { userId: "u1", accountId: "acct_row_1" },
     });
   });
 
@@ -76,9 +83,25 @@ describe("gscClient", () => {
 
     await createGscClient({ userId: "u1" }).listSites();
 
-    expect(mocks.getAccessToken).toHaveBeenCalledWith({
-      body: { providerId: "google-search-console", userId: "u1" },
+    expect(mocks.findOAuthAccountRowId).toHaveBeenCalledWith({
+      userId: "u1",
+      providerId: "google-search-console",
+      accountId: undefined,
     });
+    expect(mocks.getAccessToken).toHaveBeenCalledWith({
+      body: { userId: "u1", accountId: "acct_row_1" },
+    });
+  });
+
+  it("fails with a token error when the user has no grant", async () => {
+    mocks.findOAuthAccountRowId.mockResolvedValueOnce(null);
+    const { createGscClient } = await import("./gscClient");
+    const { GscTokenError } = await import("./gscErrors");
+
+    await expect(
+      createGscClient({ userId: "u1" }).listSites(),
+    ).rejects.toBeInstanceOf(GscTokenError);
+    expect(mocks.getAccessToken).not.toHaveBeenCalled();
   });
 
   it("fetches the Google account email from userinfo", async () => {
