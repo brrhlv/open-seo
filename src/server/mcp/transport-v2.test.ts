@@ -197,6 +197,9 @@ describe("Agents SDK v2 MCP transport", () => {
       handleAuthenticatedOpenSeoMcpRequest(
         request("POST", modernToolsList, {
           "Mcp-Method": "tools/list",
+          // Required alongside a 2026-07-28 body envelope since
+          // @modelcontextprotocol/server 2.3 (400 -32020 without it).
+          "MCP-Protocol-Version": "2026-07-28",
           ...(origin ? { Origin: origin } : {}),
         }),
         props,
